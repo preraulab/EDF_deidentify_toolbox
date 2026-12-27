@@ -41,6 +41,15 @@ def edf_file_deidentify():
         root.destroy()
         sys.exit("Closing executable...")
 
+    # Check the entire selection before copying or changing any files.
+    for path in root.filenames:
+        if os.path.isfile(path):
+            with open(path, 'rb') as source:
+                if source.read(1) == b'\xff':
+                    messagebox.showerror("EDF Deidentifier",
+                                         "BDF files are not supported. Select EDF files only.")
+                    return
+
     # Check if user wants to overwrite data
     copy_file = messagebox.askyesnocancel(title="EDF Deidentifier",
                                           message="Would you like to save the a copy of the data?")
@@ -77,32 +86,12 @@ def edf_file_deidentify():
             shutil.copy(path, path_new)
             path = path_new
 
-        # Open file(s) and deidentify
-        f = open(path, "r+", encoding="iso-8859-1")  # 'r' = read
-        try:
-            f.write('%-8s' % "0")
-            f.write('%-80s' % "X X X X")  # Remove patient info
-            f.write('%-80s' % "Startdate X X X X")  # Remove recording info
-            f.write('01.01.01')  # Set date as 01.01.01
-        except UnicodeDecodeError:
-            f.close()
-            f = open(path, "r+", encoding="iso-8859-2")  # 'r' = read
-            try:
-                f.write('%-8s' % "0")
-                f.write('%-80s' % "X X X X")  # Remove patient info
-                f.write('%-80s' % "Startdate X X X X")  # Remove recording info
-                f.write('01.01.01')  # Set date as 01.01.01
-            except UnicodeDecodeError:
-                f.close()
-                f = open(path, "r+", encoding="utf-8")  # 'r' = read
-                try:
-                    f.write('%-8s' % "0")
-                    f.write('%-80s' % "X X X X")  # Remove patient info
-                    f.write('%-80s' % "Startdate X X X X")  # Remove recording info
-                    f.write('01.01.01')  # Set date as 01.01.01
-                    f.close()
-                finally:
-                    print('No valid encoding format found')
+        # Update only the fixed-width header fields, leaving the samples intact.
+        with open(path, 'r+b') as f:
+            f.write(b'0       ')
+            f.write(b'X X X X'.ljust(80))
+            f.write(b'Startdate X X X X'.ljust(80))
+            f.write(b'01.01.01')
 
     txt = Label(root, text="File(s) Saved")
     txt.place(relx=0.48, rely=0.95, anchor=CENTER)
