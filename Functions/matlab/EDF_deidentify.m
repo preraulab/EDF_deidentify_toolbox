@@ -58,7 +58,7 @@ if ~iscell(filename)
     filename = {filename};
 end
 
-%Loop through all files and deidentify
+%Check the entire selection before copying or changing any files
 for ii = 1:length(filename)
     filename_full = fullfile(path, filename{ii});
     
@@ -66,6 +66,20 @@ for ii = 1:length(filename)
         error(['Invalid filename: ' filename_full]);
     end
     
+    fid = fopen(filename_full, 'rb');
+    if fid == -1
+        error('EDF_deidentify:OpenFailed', 'Cannot open input file.');
+    end
+    first_byte = fread(fid, 1, 'uint8');
+    fclose(fid);
+    if isequal(first_byte, 255)
+        error('EDF_deidentify:UnsupportedBDF', ...
+            'BDF files are not supported. Select EDF files only.');
+    end
+end
+
+for ii = 1:length(filename)
+    filename_full = fullfile(path, filename{ii});
     if copy_file
         filename_new = [filename_full(1:end-4) '_deidentified.edf'];
         copyfile(filename_full, filename_new);
